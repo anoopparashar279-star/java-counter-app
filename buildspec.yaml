@@ -1,0 +1,44 @@
+version: 0.2
+
+env:
+  parameter-store:
+    DOCKERHUB_USERNAME: "/java-counter-app/dockerhub/username"
+    DOCKERHUB_TOKEN: "/java-counter-app/dockerhub/token"
+
+phases:
+
+  install:
+    runtime-versions:
+      java: corretto17
+
+    commands:
+      - echo "Java environment initialized"
+      - java -version
+      - mvn -version
+
+  pre_build:
+    commands:
+      - echo "Running unit tests..."
+      - mvn test
+
+  build:
+    commands:
+      - echo "Building Java application..."
+      - mvn package -DskipTests
+
+      - echo "Building Docker image..."
+      - docker build -t ${DOCKERHUB_USERNAME}/java-counter-app:latest .
+
+      - echo "Tagging Docker image..."
+      - docker tag ${DOCKERHUB_USERNAME}/java-counter-app:latest ${DOCKERHUB_USERNAME}/java-counter-app:${CODEBUILD_BUILD_NUMBER}
+
+  post_build:
+    commands:
+      - echo "Logging into Docker Hub..."
+      - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - echo "Pushing Docker images..."
+      - docker push ${DOCKERHUB_USERNAME}/java-counter-app:latest
+      - docker push ${DOCKERHUB_USERNAME}/java-counter-app:${CODEBUILD_BUILD_NUMBER}
+
+      - echo "CI Pipeline completed successfully"
